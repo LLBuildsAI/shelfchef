@@ -1,0 +1,21 @@
+# Render Blueprint — ShelfChef Cloud (free web service)
+# In Render: New + -> Blueprint -> connect this repo. Or New + -> Web Service
+# with Root Directory = server, Build Command empty, Start Command below.
+services:
+  - type: web
+    name: shelfchef-cloud
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: ""
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false        # you paste your key in the Render dashboard
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: FREE_SCANS_PER_DAY
+        value: "5"
+      - key: NODE_VERSION
+        value: "20"
