@@ -1,0 +1,1 @@
+{"name":"shelfchef-cloud","version":"1.0.0","private":true,"description":"ShelfChef Cloud vision proxy — owner key server-side, users never enter a key","main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=18"}}
