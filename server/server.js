@@ -12,8 +12,8 @@ const PORT = Number(process.env.PORT || 8787);
 const FREE = Number(process.env.FREE_SCANS_PER_DAY ?? 5);
 const MAX_BYTES = Number(process.env.MAX_IMAGE_MB || 6) * 1024 * 1024 * 1.4; // base64 overhead
 const PROMPT = "You are a kitchen inventory scanner. Identify every distinct food ingredient visible in this photo of a fridge/freezer/cabinet/shelf. " +
-  "Reply with ONLY a JSON array, no markdown, of objects {\"name\": lowercase singular generic ingredient name, \"qty\": short quantity estimate, \"confidence\": 0.0-1.0, \"box\": [ymin,xmin,ymax,xmax] bounding box in 0-1000 coordinates}. " +
-  "Ignore non-food items and duplicates. If nothing is identifiable, reply [].";
+  "Reply with ONLY a JSON array, no markdown, of objects {\"name\": lowercase singular generic ingredient name, \"brand\": brand name if readable on label else \"\", \"qty\": short quantity estimate, \"confidence\": 0.0-1.0, \"box\": [ymin,xmin,ymax,xmax] bounding box in 0-1000 coordinates}. " +
+  "Read brand names off labels when visible. Be specific: name the exact product type, never generic labels like canned food or canned soup. Ignore non-food items and duplicates. If nothing is identifiable, reply [].";
 
 /* Per-device daily metering (in-memory; swap for Redis/DB when scaling).
    Also a crude per-IP burst limit to blunt abuse. */
@@ -37,7 +37,7 @@ function parseList(text) {
   const m = String(text).match(/\[[\s\S]*\]/);
   if (!m) return [];
   try { return JSON.parse(m[0]).filter(x => x && x.name).map(x => ({
-    name: String(x.name).toLowerCase().trim(), qty: String(x.qty || "1"),
+    name: String(x.name).toLowerCase().trim(), brand: String(x.brand || "").trim(), qty: String(x.qty || "1"),
     confidence: Math.max(0, Math.min(1, Number(x.confidence) || 0.8)),
     box: Array.isArray(x.box) && x.box.length === 4 ? x.box.map(Number) : null })); }
   catch (e) { return []; }
