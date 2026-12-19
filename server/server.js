@@ -59,7 +59,7 @@ async function scanGemini(image) {
   const model = process.env.GEMINI_MODEL || "gemini-flash-latest"; // free-tier Flash, vision-capable
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(String(process.env.GEMINI_API_KEY).trim())}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT },
+    body: JSON.stringify({ generationConfig: { temperature: 0, maxOutputTokens: 700, thinkingConfig: { thinkingBudget: 0 } }, contents: [{ parts: [{ text: PROMPT },
       { inline_data: { mime_type: (image.match(/data:([^;]+)/) || [])[1] || "image/jpeg",
                        data: image.split(",")[1] || "" } } ] }] })
   });
