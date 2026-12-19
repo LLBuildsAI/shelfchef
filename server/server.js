@@ -22,7 +22,7 @@ const bursts = new Map();  // ip -> [timestamps]
 function meter(deviceId, ip) {
   const now = Date.now();
   const hits = (bursts.get(ip) || []).filter(t => now - t < 60000);
-  if (hits.length >= 10) return { error: "Too many scans — wait a minute and try again.", status: 429 };
+  if (hits.length >= 40) return { error: "Too many scans — wait a minute and try again.", status: 429 };
   hits.push(now); bursts.set(ip, hits);
   if (!FREE) return { remaining: null };
   const day = new Date().toISOString().slice(0, 10);
@@ -56,7 +56,7 @@ async function scanOpenAI(image) {
   return parseList(j.choices && j.choices[0] && j.choices[0].message.content);
 }
 async function scanGemini(image) {
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash"; // free-tier Flash, vision-capable
+  const model = process.env.GEMINI_MODEL || "gemini-flash-latest"; // free-tier Flash, vision-capable
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(String(process.env.GEMINI_API_KEY).trim())}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT },
