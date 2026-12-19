@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT || 8787);
 const FREE = Number(process.env.FREE_SCANS_PER_DAY ?? 5);
 const MAX_BYTES = Number(process.env.MAX_IMAGE_MB || 6) * 1024 * 1024 * 1.4; // base64 overhead
 const PROMPT = "You are a kitchen inventory scanner. Identify every distinct food ingredient visible in this photo of a fridge/freezer/cabinet/shelf. " +
-  "Reply with ONLY a JSON array, no markdown, of objects {\"name\": lowercase singular generic ingredient name, \"qty\": short quantity estimate, \"confidence\": 0.0-1.0}. " +
+  "Reply with ONLY a JSON array, no markdown, of objects {\"name\": lowercase singular generic ingredient name, \"qty\": short quantity estimate, \"confidence\": 0.0-1.0, \"box\": [ymin,xmin,ymax,xmax] bounding box in 0-1000 coordinates}. " +
   "Ignore non-food items and duplicates. If nothing is identifiable, reply [].";
 
 /* Per-device daily metering (in-memory; swap for Redis/DB when scaling).
@@ -38,7 +38,8 @@ function parseList(text) {
   if (!m) return [];
   try { return JSON.parse(m[0]).filter(x => x && x.name).map(x => ({
     name: String(x.name).toLowerCase().trim(), qty: String(x.qty || "1"),
-    confidence: Math.max(0, Math.min(1, Number(x.confidence) || 0.8)) })); }
+    confidence: Math.max(0, Math.min(1, Number(x.confidence) || 0.8)),
+    box: Array.isArray(x.box) && x.box.length === 4 ? x.box.map(Number) : null })); }
   catch (e) { return []; }
 }
 
@@ -50,19 +51,19 @@ async function scanOpenAI(image) {
       messages: [{ role: "user", content: [
         { type: "text", text: PROMPT }, { type: "image_url", image_url: { url: image } } ] }] })
   });
-  if (!res.ok) throw new Error("Vision provider error " + res.status);
+  if (!res.ok) throw new Error("Vision provider error " + res.status + ": " + (await res.text()).slice(0,300));
   const j = await res.json();
   return parseList(j.choices && j.choices[0] && j.choices[0].message.content);
 }
 async function scanGemini(image) {
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash"; // free-tier Flash, vision-capable
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(String(process.env.GEMINI_API_KEY).trim())}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT },
       { inline_data: { mime_type: (image.match(/data:([^;]+)/) || [])[1] || "image/jpeg",
                        data: image.split(",")[1] || "" } } ] }] })
   });
-  if (!res.ok) throw new Error("Vision provider error " + res.status);
+  if (!res.ok) throw new Error("Vision provider error " + res.status + ": " + (await res.text()).slice(0,300));
   const j = await res.json();
   const parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || [];
   return parseList(parts.map(p => p.text || "").join("\n"));
@@ -96,6 +97,6 @@ http.createServer((req, res) => {
     try {
       const ingredients = process.env.OPENAI_API_KEY ? await scanOpenAI(j.image) : await scanGemini(j.image);
       send(res, 200, { ingredients, scansRemaining: m.remaining });
-    } catch (e) { send(res, 502, { error: "Scan failed — quick-tap adding still works." }); }
+    } catch (e) { console.error("scan error:", e.message); send(res, 502, { error: "Scan failed: " + e.message }); }
   });
 }).listen(PORT, () => console.log(`ShelfChef Cloud on :${PORT} (free scans/day/device: ${FREE || "unlimited"})`));
